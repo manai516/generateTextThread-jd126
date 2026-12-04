@@ -1,8 +1,9 @@
 import java.util.*;
+import java.util.concurrent.*;
 
 public class Main {
 
-    public static void main(String[] args) throws InterruptedException {
+    public static void main(String[] args) throws InterruptedException, ExecutionException {
         String[] texts = new String[25];
         for (int i = 0; i < texts.length; i++) {
             texts[i] = generateText("aab", 30_000);
@@ -10,10 +11,11 @@ public class Main {
 
         long startTs = System.currentTimeMillis(); // start time
 
-        List<Thread> threads = new ArrayList<>();
+        ExecutorService pool = Executors.newFixedThreadPool(Runtime.getRuntime().availableProcessors());
+        List<Future<Integer>> futures = new ArrayList<>();
 
         for (String text : texts) {
-            Runnable task = () -> {
+            Callable<Integer> task = () -> {
                 int maxSize = 0;
                 for (int i = 0; i < text.length(); i++) {
                     for (int j = 0; j < text.length(); j++) {
@@ -32,19 +34,25 @@ public class Main {
                         }
                     }
                 }
-                System.out.println(text.substring(0, 100) + " -> " + maxSize);
+                return maxSize;
             };
-            Thread thread = new Thread(task);
-            threads.add(thread);
-            thread.start();
-
+            Future<Integer> future = pool.submit(task);  // сдал задание, получил квитанцию
+            futures.add(future);
         }
 
-        for (Thread thread : threads) {
-            thread.join();
+        int globalMax = 0;
+        for (Future<Integer> future : futures) {
+            Integer result = future.get();
+            System.out.println("результат: " + result);
+            if (result > globalMax) {
+                globalMax = result;
+            }
         }
+
+        pool.shutdown();
+
         long endTs = System.currentTimeMillis();
-
+        System.out.println("Максимальный интервал среди всех строк: " + globalMax);
         System.out.println("Time: " + (endTs - startTs) + "ms");
     }
 
